@@ -92,19 +92,20 @@ backend. See
 ### To build
 
 guita takes its toolchain from [toolchain-cpp](https://github.com/madialeva/toolchain-cpp)
-**v0.2.0**, cloned next to it, which builds it without root privileges:
+**v0.3.0**, cloned next to it, which builds it without root privileges:
 
 | toolchain-cpp components | What they are | Needed for |
 |---|---|---|
-| `gcc` | GCC 16.2, built from the GNU sources (C++26 with reflection) | server, desktop client, tests |
+| `gcc` | GCC 16.2.1, built from the sources of the system's `gcc-toolset-16` (C++26 with reflection) | server, desktop client, tests |
 | `qt` | Qt 6.12 desktop kit, with Qt WebSockets, `qttasktree` and Qt Shader Tools | native client; host tools of the WASM build |
 | `libpqxx`, `cpp-httplib`, `protobuf`, `buf` | libpqxx 8.0, cpp-httplib 0.61, protobuf 36.2 (with `protoc`), buf 1.74 | backend, the contract, its checks |
 | `qt-wasm`, `protobuf-wasm` | Qt 6.12 WebAssembly kit, emsdk 5.0.5, protobuf for WebAssembly | web client |
 | `qt-static`, `libpq-static` | static Qt 6.12 and libpq 18.6 | self-contained desktop client |
 | `qt-mingw`, `libpq-mingw`, `libpqxx-mingw`, `cpp-httplib-mingw`, `protobuf-mingw` | the GCC 16.2 cross compiler, Qt 6.12 and the libraries for 64-bit Windows | Windows client |
 
-Besides them: CMake 3.25+ and Ninja, and the development files of libpq and
-zlib.
+Besides them: Enterprise Linux 9, such as Oracle Linux 9, whose
+`gcc-toolset-16` builds toolchain-cpp's compilers; CMake 3.25+ and Ninja; and
+the development files of libpq and zlib.
 
 ### To run
 
@@ -114,7 +115,8 @@ zlib.
   and a reachable PostgreSQL server as well. The self-contained client (see
   [Building](#building)) carries Qt, libpq and the C++ runtime inside and needs
   only the system's libraries: glibc 2.34 or later, an X11 desktop (also under
-  XWayland), OpenGL, fontconfig and OpenSSL 3.
+  XWayland), OpenGL, fontconfig and OpenSSL 3, on an x86-64-v2 CPU (with SSE4.2
+  and POPCNT).
 - **Web client**: any current browser with WebAssembly and WebGL support.
 
 ### To test
@@ -127,27 +129,25 @@ zlib.
 
 If something above is missing, install it before building.
 
-**System packages** — a C++ compiler and the tools to build GCC 16, the build
-tools and the libraries the backend depends on:
+**System packages** — the system's GCC 16 and the tools that build
+toolchain-cpp's GCC from its sources, the build tools and the libraries the
+backend depends on (Ninja is in the CodeReady Builder repository):
 
 ```sh
-# Fedora, RHEL and derivatives
-sudo dnf install gcc-c++ make m4 bzip2 xz curl gnupg2 cmake ninja-build git zlib-devel libpq-devel postgresql-server
-
-# Debian and Ubuntu
-sudo apt install build-essential m4 bzip2 xz-utils curl gpgv cmake ninja-build git zlib1g-dev libpq-dev postgresql
+sudo dnf install gcc-toolset-16-gcc-c++ make m4 bzip2 xz curl gnupg2 cpio patch \
+    cmake ninja-build git zlib-devel libpq-devel postgresql-server
 ```
 
 **The toolchain** — clone toolchain-cpp next to guita, at the version guita
 pins, and install its components:
 
 ```sh
-git clone --branch v0.2.0 https://github.com/madialeva/toolchain-cpp.git ../toolchain-cpp
+git clone --branch v0.3.0 https://github.com/madialeva/toolchain-cpp.git ../toolchain-cpp
 ../toolchain-cpp/install.sh gcc qt libpqxx cpp-httplib protobuf buf   # server, desktop client, tests
 ../toolchain-cpp/install.sh qt-wasm protobuf-wasm                    # and the web client
 ```
 
-GCC takes from half an hour to an hour; the rest, a few minutes. The web
+GCC takes about a quarter of an hour; the rest, a few minutes. The web
 client's kit needs [uv](https://docs.astral.sh/uv/) for the Python that
 Emscripten requires. The CMake presets look for everything in
 `../toolchain-cpp/software`; with toolchain-cpp somewhere else, set its paths
