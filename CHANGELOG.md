@@ -50,13 +50,13 @@ First version: a proof of concept of the architecture, to be released as 0.1.0.
 - Optional shared Bearer token (`API_TOKEN`) for development.
 - English and Spanish user interface, following the system or browser language.
 - The toolchain comes from [toolchain-cpp](https://github.com/madialeva/toolchain-cpp)
-  0.2.0, cloned next to the project, which builds GCC 16, the Qt 6.12 kits and
-  the libraries without root privileges; the CMake presets, the scripts and the
-  CI find it there with no environment variables.
+  0.3.0, cloned next to the project, which builds GCC 16.2.1, the Qt 6.12 kits
+  and the libraries without root privileges on Enterprise Linux 9; the CMake
+  presets, the scripts and the CI find it there with no environment variables.
 - Scripts to build the web client, run the server and create the database.
 - C++26 code base: the server, the desktop client and the tests are built with
-  GCC 16, built from the GNU sources, and the web client with Emscripten's
-  Clang.
+  GCC 16.2.1, built by toolchain-cpp from the sources of the system's
+  `gcc-toolset-16`, and the web client with Emscripten's Clang.
 - README and architecture documentation.
 - Automated test suite run with `ctest --preset native`: backend, RPC API,
   client and QML amount logic, with an ephemeral PostgreSQL container started
@@ -66,16 +66,17 @@ First version: a proof of concept of the architecture, to be released as 0.1.0.
   and WebAssembly (`bench` and `wasm-bench` presets), with their results in
   the architecture document.
 - Continuous integration on GitHub Actions: every push to a development or
-  release branch and every pull request toward one builds the project, runs
-  the whole test suite against PostgreSQL 18.6, checks that the contract stays
-  compatible with the development branch and that the version in
-  `CMakeLists.txt` matches the branch name. A status badge in the README shows
+  release branch and every pull request toward one builds the project on
+  Oracle Linux 9, with the release of `gcc-toolset-16` the local GCC is built
+  from, runs the whole test suite against PostgreSQL 18.6, checks that the
+  contract stays compatible with the development branch and that the version
+  in `CMakeLists.txt` matches the branch name. A status badge in the README shows
   the result.
 - Self-contained desktop client, built on demand with `scripts/build-static.sh`
   (`static` preset): a single executable with Qt, libpq and the C++ runtime
-  linked in, which runs on other Linux machines with glibc 2.34 or later and an
-  X11 desktop without installing Qt. Its static dependencies, Qt 6.12 and libpq,
-  come from toolchain-cpp.
+  linked in, which runs on other Linux machines with glibc 2.34 or later, an
+  x86-64-v2 CPU and an X11 desktop without installing Qt. Its static
+  dependencies, Qt 6.12 and libpq, come from toolchain-cpp.
 - Self-contained client for 64-bit Windows 10 or later, cross-built on Linux on
   demand with `scripts/build-windows.sh` (`windows` preset): a single
   `client.exe` with Qt, the embedded backend, libpq with TLS and the C++ runtime

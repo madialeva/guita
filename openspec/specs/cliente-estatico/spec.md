@@ -14,7 +14,7 @@ El build estático SHALL producir un único ejecutable del cliente que lleve den
 - **THEN** arranca y muestra la ventana del cliente, sin `qt.conf` ni ningún otro fichero a su lado
 
 #### Scenario: Otra distribución sin las dependencias locales
-- **WHEN** se ejecuta el ejecutable en un sistema Linux de otra distribución, con glibc igual o posterior a la de la máquina que lo compiló, sus librerías de escritorio y ningún fichero del directorio de dependencias locales
+- **WHEN** se ejecuta el ejecutable en un sistema Linux de otra distribución, en una CPU x86-64-v2, con glibc igual o posterior a la de la máquina que lo compiló, sus librerías de escritorio y ningún fichero del directorio de dependencias locales
 - **THEN** arranca y muestra la ventana del cliente
 
 ### Requirement: Comprobación del ejecutable

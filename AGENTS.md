@@ -41,15 +41,17 @@ system Qt. Do not introduce Qt Widgets or new production dependencies without
 an approved OpenSpec change.
 
 Every build is C++26 with two compilers: the native side (backend, desktop
-client, tests and measurements) with GCC 16.2.0 built from the GNU sources
-(the `gcc` component of toolchain-cpp, the same release and options as the CI's
-`gcc:16.2.0-trixie` image), and the web client with the Clang of the emsdk that
-Qt requires. The same client code goes through both, so `src/client` (and the
-contract it shares) uses only what that Clang and its libc++ support
-(`docs/architecture.md` §8): reflection, contracts, expansion statements
-(`template for`) and most of the new C++26 library stay in the backend.
-Reflection (`-freflection`) is not enabled on any target yet. Until the CI
-builds WebAssembly (#12), a change that touches `src/client` also builds the
+client, tests and measurements) with GCC 16.2.1, which the `gcc` component of
+toolchain-cpp builds from the sources of the system's `gcc-toolset-16` (the CI
+compiles with that same release of the toolset, which toolchain-cpp pins), and
+the web client with the Clang of the emsdk that Qt requires. The same client
+code goes through both, so `src/client` (and the contract it shares) uses only
+what that Clang and its libc++ support (`docs/architecture.md` §8): reflection,
+contracts, expansion statements (`template for`) and most of the new C++26
+library stay in the backend. Reflection (`-freflection`) is not enabled on any
+target yet. The CI's toolset lacks `libstdc++exp.a`: code that uses
+`std::stacktrace` or C++26 contracts links locally but not in the CI. Until the
+CI builds WebAssembly (#12), a change that touches `src/client` also builds the
 `wasm` preset (`scripts/build-wasm.sh`) before it is done.
 
 ## Source layout
@@ -213,15 +215,18 @@ context properties, `qmlRegister*` calls or objects injected from `main.cpp`:
 - API responses are checked by parsing them with Qt (`QJsonDocument`), not with
   the library the code under test uses.
 - Keep the suite table in `docs/architecture.md` (§10.3) up to date.
-- The CI (`.github/workflows/ci.yml`, GitHub Actions) runs inside the
-  official `gcc:16.2.0-trixie` image, the same GCC as toolchain-cpp's `gcc`
-  component builds locally (a step fails the job when they differ), and runs
-  the same `ctest --preset native` against a `postgres:18.6` service container
-  reached by name in `GUITA_TEST_DB`. toolchain-cpp is checked out next to
-  guita at the version guita pins (`TOOLCHAIN_CPP_REF` in the workflow), its
-  native-build components installed (`TOOLCHAIN_CPP_COMPONENTS`) and cached on
-  that version. A new system dependency also goes to the workflow's `apt`
-  list (of Debian trixie); it is described in `docs/architecture.md` §10.4.
+- The CI (`.github/workflows/ci.yml`, GitHub Actions) runs in an
+  `oraclelinux:9` container with the release of `gcc-toolset-16` whose sources
+  toolchain-cpp's `gcc` component builds locally (`GCC_VERSION` and
+  `GCC_SRPM_RELEASE` of its `versions.sh`; a step fails the job when the
+  toolset is another version), and runs the same `ctest --preset native`
+  against a `postgres:18.6` service container reached by name in
+  `GUITA_TEST_DB`. toolchain-cpp is checked out next to guita at the version
+  guita pins (`TOOLCHAIN_CPP_REF` in the workflow), its native-build
+  components installed (`TOOLCHAIN_CPP_COMPONENTS`) and cached on that version
+  and the toolset's release. A new system dependency also goes to the
+  workflow's `dnf` list (of Oracle Linux 9); it is described in
+  `docs/architecture.md` §10.4.
 - `tests/web/dead-keys.mjs` checks by hand, outside `ctest`, that the web
   client composes accents typed with dead keys (`docs/architecture.md` §5.3);
   repeat it when Qt is upgraded.
@@ -297,7 +302,7 @@ include directory; project code never relies on it.
 
 - The toolchain comes from [toolchain-cpp](https://github.com/madialeva/toolchain-cpp),
   cloned next to guita (`~/src/toolchain-cpp`) at the version guita pins,
-  **v0.2.0**, which installs it without sudo in its `software/` directory:
+  **v0.3.0**, which installs it without sudo in its `software/` directory:
   - `gcc qt libpqxx cpp-httplib protobuf buf` for the native build and the
     tests;
   - `qt-wasm protobuf-wasm` for the web client;
@@ -312,15 +317,18 @@ include directory; project code never relies on it.
   component is built is in toolchain-cpp's `docs/toolchain.md`; what guita
   requires of them, in `docs/architecture.md` §8.
 - A new toolchain-cpp version changes at once in the workflow
-  (`TOOLCHAIN_CPP_REF`, and the image if it brings another GCC), the presets'
-  prefixes (if they change, a MAJOR version of toolchain-cpp), the README and
-  this file. A Qt module or a library guita needs is added to toolchain-cpp's
-  components, in a change of that repository.
+  (`TOOLCHAIN_CPP_REF`; the release of the CI's toolset follows from its
+  `versions.sh`), the presets' prefixes (if they change, a MAJOR version of
+  toolchain-cpp, such as a new GCC), `scripts/build-windows.sh`'s
+  `GCC_VERSION`, the README and this file. A Qt module or a library guita
+  needs is added to toolchain-cpp's components, in a change of that
+  repository.
 - Anything managed by `uv` (the Python ≥ 3.10 that Emscripten needs,
   `~/.local/bin/python3.12`) stays in uv's standard location; `EMSDK_PYTHON`
   must point to it, also after sourcing `emsdk_env.sh`, which clears it.
-- System packages: CMake ≥ 3.25, Ninja, zlib, `libpq5-devel`, PostgreSQL, and
-  what toolchain-cpp's components need (its README and `docs/toolchain.md`).
+- System packages: `gcc-toolset-16-gcc-c++`, which builds toolchain-cpp's
+  compilers, CMake ≥ 3.25, Ninja, zlib, `libpq5-devel`, PostgreSQL, and what
+  toolchain-cpp's components need (its README and `docs/toolchain.md`).
 - Docker (the user may run it without sudo) for the ephemeral test PostgreSQL;
   the local image is `postgres:18.6`.
 - Build with the `native` and `wasm` CMake presets (`scripts/build-wasm.sh`

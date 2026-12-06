@@ -645,16 +645,16 @@ mode self-contained, without external services.
 ## 8. Toolchain
 
 guita does not build its toolchain: it takes it from
-[toolchain-cpp](https://github.com/madialeva/toolchain-cpp) **v0.2.0**, cloned
+[toolchain-cpp](https://github.com/madialeva/toolchain-cpp) **v0.3.0**, cloned
 next to guita, which builds each piece as a component without root privileges
 into its `software/` directory. How each component is built, with which options
 and why, is in toolchain-cpp's
-[`docs/toolchain.md`](https://github.com/madialeva/toolchain-cpp/blob/v0.2.0/docs/toolchain.md);
+[`docs/toolchain.md`](https://github.com/madialeva/toolchain-cpp/blob/v0.3.0/docs/toolchain.md);
 this section describes what guita uses and requires of it.
 
 | What | Version | toolchain-cpp component |
 |---|---|---|
-| GCC, the native compiler (C++26 with reflection) | 16.2.0 | `gcc` (GNU sources, configured as the CI's `gcc:16.2.0-trixie` image) |
+| GCC, the native compiler (C++26 with reflection) | 16.2.1 | `gcc` (the sources of the system's `gcc-toolset-16`, for the x86-64 baseline; the CI uses that release of the toolset) |
 | Qt (desktop), with `qttasktree`, `qtwebsockets` and `qtshadertools` | 6.12.0 LTS | `qt` (aqtinstall) |
 | Qt (`wasm_singlethread`), Emscripten | 6.12.0 LTS, 5.0.5 | `qt-wasm` (aqtinstall, emsdk) |
 | libpqxx | 8.0.2 (requires C++20) | `libpqxx` (static, PIC, C++26) |
@@ -662,18 +662,19 @@ this section describes what guita uses and requires of it.
 | protobuf (with abseil) | 36.2 | `protobuf` (static, PIC, C++26; also the host `protoc`) |
 | protobuf (with abseil) for WebAssembly | 36.2 | `protobuf-wasm` (static, C++26, no `protoc`) |
 | buf | 1.74.0 | `buf` |
-| Qt, static, only for the self-contained client (§9.2) | 6.12.0 | `qt-static` (one kit for every project, X11 only) |
+| Qt, static, only for the self-contained client (§9.2) | 6.12.0 | `qt-static` (one kit for every project, X11 only, for x86-64-v2 CPUs) |
 | libpq, static, only for the self-contained client (§9.2) | 18.6 | `libpq-static` (client part only) |
-| GCC cross compiler for 64-bit Windows, only for the Windows client (§9.2) | 16.2.0 | `gcc-mingw` (with its CMake toolchain file) |
+| GCC cross compiler for 64-bit Windows, only for the Windows client (§9.2) | 16.2.1 | `gcc-mingw` (with its CMake toolchain file) |
 | Qt for Windows, static, only for the Windows client | 6.12.0 | `qt-mingw` (one kit for every project, Schannel TLS) |
 | OpenSSL, libpq, libpqxx, cpp-httplib, protobuf for Windows, only for the Windows client | 3.5.9, 18.6, 8.0.2, 0.61.0, 36.2 | `openssl-mingw`, `libpq-mingw`, `libpqxx-mingw`, `cpp-httplib-mingw`, `protobuf-mingw` (static, C++26) |
+| GCC 16 of the system, which builds toolchain-cpp's compilers | `gcc-toolset-16` | system (Enterprise Linux 9) |
 | CMake | 3.25+ | system |
 | libpq, zlib | system | system development packages |
 | PostgreSQL | 17 tested | system |
 
 - **Where it lives.** toolchain-cpp is cloned next to guita
   (`~/src/toolchain-cpp` beside `~/src/guita`). The presets name its prefixes
-  from `${sourceParentDir}/toolchain-cpp/software` (`gcc-16.2.0`,
+  from `${sourceParentDir}/toolchain-cpp/software` (`gcc-16.2.1`,
   `Qt/6.12.0/gcc_64`, `protobuf-36.2`, ...), with no environment variables; not
   from `${sourceDir}/..`, because the WebAssembly build does not find the
   host's Linguist tools through a `QT_HOST_PATH` with `..`. The scripts take
@@ -689,16 +690,21 @@ this section describes what guita uses and requires of it.
 - **The pinned version.** guita pins toolchain-cpp's version in the CI
   (`TOOLCHAIN_CPP_REF`) and in its documentation. A new version changes them
   together, with the presets' prefixes if they change (a MAJOR version of
-  toolchain-cpp) and the CI image if it brings another GCC.
+  toolchain-cpp, such as a new GCC) and the `GCC_VERSION` of
+  `scripts/build-windows.sh`; the CI takes the release of its compiler from
+  toolchain-cpp's `versions.sh` (§10.4).
 - Node.js 22 or later is needed only for the manual check of the web
   client's dead keys, `tests/web/dead-keys.mjs` (§5.3).
 - **The native compiler** (server, desktop client, tests and measurements) is
-  toolchain-cpp's GCC 16.2.0, configured as the official `gcc:16.2.0-trixie`
-  image the CI runs in (§10.4), so the local compiler and the CI's are the same
-  release with the same defaults (upstream GCC enables neither PIE nor the
-  stack protector by default, unlike distribution packages). The `native`
-  preset sets it as `CMAKE_CXX_COMPILER`, and configuring fails early, before
-  looking for Qt, with any compiler that is not GCC 16 or later accepting
+  toolchain-cpp's GCC 16.2.1: Red Hat's GCC of the system's `gcc-toolset-16`,
+  which toolchain-cpp builds with the toolset from its source package, for the
+  x86-64 baseline and with `libstdc++exp.a`. The CI compiles with that same
+  release of the toolset (§10.4): the same sources and defaults (neither
+  enables PIE nor the stack protector by default), but built by Red Hat for
+  x86-64-v2 and without `libstdc++exp.a`, so code that uses `std::stacktrace`
+  or C++26 contracts links locally but not in the CI. The `native` preset sets
+  it as `CMAKE_CXX_COMPILER`, and configuring fails early, before looking for
+  Qt, with any compiler that is not GCC 16 or later accepting
   `-std=c++26 -freflection`. Reflection is not enabled on any target yet.
 - **The run path to GCC 16's `libstdc++`.** It is newer than the system's
   (`GLIBCXX_3.4.29` on EL9), so the native executables carry a run path to its
@@ -708,7 +714,11 @@ this section describes what guita uses and requires of it.
   compatible with the one Qt was built against. Linking it statically would
   leave two standard libraries in one process, the static one and the shared
   one Qt loads. The run path is absolute: development builds are not
-  relocatable, which desktop packaging will have to address (§9.2).
+  relocatable, which desktop packaging will have to address (§9.2). In the CI
+  the toolset's `libstdc++.so` is a linker script that links the system's
+  `libstdc++` and a static part, `libstdc++_nonshared.a`: the executables load
+  the system's, and their run path, to the toolset's directory, finds none
+  there.
 - **What the client may use.** The web client is built by the Clang of emsdk
   5.0.5 (Clang 23, a development snapshot), also in C++26 (`-std=gnu++26`).
   The client code goes through both compilers, so it uses only what that Clang
@@ -745,12 +755,14 @@ this section describes what guita uses and requires of it.
   the Linguist tools), X11 only, with every feature that would depend on the
   installed `-devel` packages fixed; OpenSSL and D-Bus are loaded at run time.
   The static libpq is PostgreSQL's client part, with OpenSSL; 18.6 is the
-  release of the test server, and speaks the same protocol to PostgreSQL 17. A
-  Qt module the client needs is added to the `qt-static` component, in a change
-  of toolchain-cpp.
+  release of the test server, and speaks the same protocol to PostgreSQL 17. The
+  static Qt is built for x86-64-v2 CPUs (SSE4.2, POPCNT, ...); toolchain-cpp's
+  `qt-static-x86-64` is the same kit for the x86-64 baseline, which guita does
+  not use (§9.2). A Qt module the client needs is added to the `qt-static`
+  component, in a change of toolchain-cpp.
 - **The components for Windows** of the Windows client (§9.2) are installed
   on demand, never by the CI:
-  - `gcc-mingw`, GCC 16.2.0 for `x86_64-w64-mingw32`, whose executables carry
+  - `gcc-mingw`, GCC 16.2.1 for `x86_64-w64-mingw32`, whose executables carry
     the C++ runtime inside and need only DLLs of Windows 10 or later. Its
     `toolchain.cmake` names the compiler relative to itself and searches only
     the roots it is given. It carries a patch of libstdc++'s headers for GCC
@@ -860,6 +872,13 @@ client. Neither the native build, the tests nor the CI need it.
 - **What it still needs, all from the system:**
   - glibc 2.34 or later, that of Oracle Linux 9, where it is built: it does
     not start with an older one;
+  - an x86-64-v2 CPU (SSE4.2, POPCNT, ...). The executable carries the
+    x86-64-v2 mark of EL9's `crt1.o` (`readelf -n`), with which glibc's loader
+    refuses to start it on an older CPU, and the static Qt is built for that
+    level too: where the mark is not checked, Qt stops with its
+    `Incompatible processor` message. A client for older CPUs would link
+    toolchain-cpp's `qt-static-x86-64` and remove `.note.gnu.property` after
+    linking;
   - OpenGL through libglvnd (`libOpenGL`, `libGLX`, `libEGL`) with the GPU's
     driver or Mesa;
   - X11 and xcb with the xcb-util libraries (cursor, icccm, image, keysyms,
@@ -1020,12 +1039,13 @@ application's default connection string.
 `.github/workflows/ci.yml` runs on GitHub Actions on every push to
 `develop/**` and `release/**`, on every pull request toward them, and by hand
 (`workflow_dispatch`, to try a change branch before its pull request). A
-single job, `Build and test`, on `ubuntu-24.04` but inside the official
-`gcc:16.2.0-trixie` image (Debian trixie with GCC 16.2.0 built from the GNU
-sources, the same release and configure options as toolchain-cpp's `gcc`
-component builds locally, §8):
+single job, `Build and test`, on `ubuntu-24.04` but inside an `oraclelinux:9`
+container, the system toolchain-cpp builds on, whose compiler is the release
+of the system's `gcc-toolset-16` that toolchain-cpp's `gcc` component builds
+from its sources locally (§8):
 
-1. checks out guita in `guita/`, with the whole history, which
+1. installs git with `dnf`, so that the checkouts are clones, and checks out
+   guita in `guita/`, with the whole history, which
    `scripts/check-contract.sh` needs, and toolchain-cpp next to it in
    `toolchain-cpp/`, at the version guita pins (`TOOLCHAIN_CPP_REF`), so that
    the presets find it as they do locally; the steps run in `guita/`. guita's
@@ -1034,29 +1054,31 @@ component builds locally, §8):
    step;
 2. runs `scripts/check-version.sh` against the branch pushed to or the base
    branch of the pull request (manual runs have no branch to compare with);
-3. checks that the image's GCC is the `GCC_VERSION` of toolchain-cpp's
-   `versions.sh`, and fails otherwise, so that the local compiler and the CI's
-   cannot drift apart;
-4. installs with `apt` (as root, without `sudo`) what the project takes from
-   the system and the image lacks: CMake, Ninja, the Python `venv` module for
-   aqtinstall, libpq, zlib and the libraries Qt needs to build and run
-   headless;
-5. links `toolchain-cpp/software/gcc-16.2.0` to the image's `/usr/local`:
-   toolchain-cpp's `gcc` component takes a link to a GCC of its version as
-   installed, so the job never builds GCC, and the link stays out of the
-   cache;
-6. restores `toolchain-cpp/software` from the cache or, when the key changed,
+3. installs with `dnf` (as root, without `sudo`), with the CodeReady Builder
+   repository for Ninja, the release of `gcc-toolset-16-gcc-c++` that
+   toolchain-cpp's `versions.sh` names (`GCC_TOOLSET`, `GCC_VERSION`,
+   `GCC_SRPM_RELEASE`: `16.2.1-1.2.el9_9`), not the latest, since Oracle's
+   repository keeps every release; and what the project takes from the system
+   and the image lacks: CMake, Ninja, Python for aqtinstall, libpq, zlib and
+   the libraries Qt needs to build and run headless;
+4. checks that the toolset's `g++` is the `GCC_VERSION` of `versions.sh`, and
+   fails otherwise, so that the local compiler and the CI's cannot drift
+   apart, and links `toolchain-cpp/software/gcc-16.2.1` to the toolset
+   (`/opt/rh/gcc-toolset-16/root/usr`): toolchain-cpp's `gcc` component takes
+   a link to a GCC of its version as installed, so the job never builds GCC,
+   and the link stays out of the cache;
+5. restores `toolchain-cpp/software` from the cache or, when the key changed,
    installs the native build's components with `toolchain-cpp/install.sh`
    (`TOOLCHAIN_CPP_COMPONENTS`: `qt libpqxx cpp-httplib protobuf buf`), drops
    the sources and aqt's environment, and saves it at once, so that a run whose
-   tests fail keeps it. The key is the pinned version, the image (whose system
-   and compiler the libraries are built with) and the components
-   (`toolchain-cpp-v0.2.0-gcc-16.2.0-trixie-<components>`): pinning another
-   version reinstalls everything, and a cold run (mostly protobuf with abseil)
-   is covered by the job's timeout;
-7. runs `cmake --preset native`, `cmake --build --preset native` and
+   tests fail keeps it. The key is the pinned version, the system and the
+   toolset's release (with which the libraries are built) and the components
+   (`toolchain-cpp-v0.3.0-ol9-gcc-toolset-16-16.2.1-1.2.el9_9-<components>`):
+   pinning another version reinstalls everything, and a cold run (mostly
+   protobuf with abseil) is covered by the job's timeout;
+6. runs `cmake --preset native`, `cmake --build --preset native` and
    `ctest --preset native --parallel`;
-8. runs `scripts/check-contract.sh` against `origin/develop/vX.Y.Z`, also
+7. runs `scripts/check-contract.sh` against `origin/develop/vX.Y.Z`, also
    when the build or the tests fail, so that a pull request shows both kinds
    of problem at once. It runs every time, since it takes a second; on a push
    to the development branch itself it compares the contract with itself.
@@ -1068,8 +1090,8 @@ suites are the same locally and in CI, and only the provider of the server
 changes. Docker Hub does not rate-limit the pulls of public images from
 GitHub's runners. A new run of the same branch or pull request cancels the one
 in progress, and the workflow only reads the repository (`contents: read`).
-The WebAssembly build (#12; its job needs this image too, since the host
-`protoc` is built with GCC 16) and the
+The WebAssembly build (#12; its job needs this container and toolset too,
+since the host `protoc` is built with GCC 16) and the
 measurements of `tests/bench` are not part of the CI.
 
 **Requiring it.** A repository ruleset, `develop and release`, on

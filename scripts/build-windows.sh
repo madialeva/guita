@@ -16,7 +16,7 @@
 # Variables:
 #   SOFTWARE_DIR         the installation directory of toolchain-cpp, cloned next to
 #                        guita                          [../toolchain-cpp/software]
-#   GCC_VERSION          release of the cross compiler   [16.2.0]
+#   GCC_VERSION          release of the cross compiler   [16.2.1]
 #   QT_VERSION           Qt release                      [6.12.0]
 #   POSTGRESQL_VERSION   release of libpq                [18.6]
 #   OPENSSL_VERSION      release of OpenSSL              [3.5.9]
@@ -27,7 +27,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SOFTWARE_DIR="${SOFTWARE_DIR:-$(cd "$ROOT/.." && pwd)/toolchain-cpp/software}"
-GCC_VERSION="${GCC_VERSION:-16.2.0}"
+GCC_VERSION="${GCC_VERSION:-16.2.1}"
 QT_VERSION="${QT_VERSION:-6.12.0}"
 POSTGRESQL_VERSION="${POSTGRESQL_VERSION:-18.6}"
 OPENSSL_VERSION="${OPENSSL_VERSION:-3.5.9}"
